@@ -1,0 +1,57 @@
+# Publish the extension to the VS Code Marketplace with trusted publishing (OIDC): no stored
+# token. (Global Azure DevOps PATs are retired on 2026-12-01.)
+#
+# Runs when a GitHub release is published. The release tag must be "v" + the version in
+# package.json (e.g. v0.1.1).
+#
+# Set up once:
+# 1. On https://marketplace.visualstudio.com/manage, open the publisher "chrab", select
+#    "Trusted Publishing" > "Create" and enter:
+#      repository owner: chrab, repository: vscode-scixref,
+#      workflow: publish-marketplace.yml, environment: marketplace
+#    For a private repository, run this workflow within 48 hours after creating the
+#    policy; the first successful run activates it permanently.
+# 2. In GitHub: Settings > Environments > New environment "marketplace". Add yourself as
+#    required reviewer and allow only tags "v*".
+
+name: Publish to VS Code Marketplace
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # for the OIDC ID token that the Marketplace exchanges for a 15-minute credential
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: marketplace
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check that the tag matches the version in package.json
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$version" ]; then
+            echo "::error::release tag $TAG does not match package.json version $version"
+            exit 1
+          fi
+
+      - run: npm test
+
+      - name: Package
+        run: npx --yes @vscode/vsce package --out scixref.vsix
+
+      - name: Publish
+        run: npx --yes @vscode/vsce publish --oidc --packagePath scixref.vsix
