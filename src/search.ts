@@ -6,7 +6,7 @@
 
 import { ParsedCitation } from "./parse";
 import { buildQueries, compoundQuery, Query } from "./query";
-import { BEST_MIN_SCORE, Candidate, Doc, FIELDS, propose, rank, score } from "./score";
+import { BEST_MIN_SCORE, Candidate, DEFAULT_COLLECTIONS, Doc, FIELDS, propose, rank, score } from "./score";
 import { ScixClient } from "./scix";
 
 /** When to ask the SciX reference service. */
@@ -15,6 +15,8 @@ export type ReferenceServiceMode = "auto" | "always" | "never";
 export interface SearchOptions {
   maxResults?: number;
   referenceService?: ReferenceServiceMode;
+  /** The preferred SciX collections, most preferred first (default astrophysics, astronomy, physics). */
+  collections?: string[];
   /** Documents per query. */
   rows?: number;
   signal?: AbortSignal;
@@ -53,6 +55,7 @@ type Client = Pick<ScixClient, "search" | "resolve">;
  */
 export async function findPapers(c: ParsedCitation, client: Client, opt: SearchOptions = {}): Promise<SearchResult> {
   const rows = opt.rows ?? 25;
+  const collections = opt.collections ?? DEFAULT_COLLECTIONS;
   const docs = new Map<string, Doc>();
   const queries: Query[] = [];
   const notes: string[] = [];
@@ -74,7 +77,7 @@ export async function findPapers(c: ParsedCitation, client: Client, opt: SearchO
   const ask = useReferenceService(c, opt.referenceService ?? "auto");
   const resolving = ask ? client.resolve([c.text], opt.signal).then((r) => r[0] ?? null) : Promise.resolve(null);
   resolving.catch(() => undefined); // handled below; avoids an unhandled rejection if a query fails first
-  await runAll(buildQueries(c));
+  await runAll(buildQueries(c, collections));
 
   let resolved: { bibcode: string; score: number } | null = null;
   if (ask) {
@@ -95,7 +98,7 @@ export async function findPapers(c: ParsedCitation, client: Client, opt: SearchO
   }
 
   // second round, only if needed: a compound surname, the paper of the reference service
-  const scored = (): Candidate[] => [...docs.values()].map((d) => score(c, d));
+  const scored = (): Candidate[] => [...docs.values()].map((d) => score(c, d, collections));
   const best = Math.max(0, ...scored().map((x) => x.score));
   const more: Query[] = [];
   const compound = compoundQuery(c);

@@ -51,13 +51,14 @@ example.
 ## How it searches
 
 1. Identifiers: `doi:`, `identifier:"arXiv:..."`, `bibcode:`.
-2. `author:"^First" year:Y`; with co-authors `author:"^First" author:"Co" year:Y-(Y+1)`
+2. `author:"^First" year:Y`, also only in the first preferred collection
+   (`collection:astrophysics`); with co-authors `author:"^First" author:"Co" year:Y-(Y+1)`
    (and in any order); with journal, volume and page `bibstem:"A&A" volume:638 page:A80`.
 3. Optionally the SciX reference service (`/reference/text`), see `scixref.referenceService`.
    All queries and the reference service run at the same time; a second round (compound
    surname, the paper named by the reference service) runs only when needed.
 4. The papers are scored (volume, page, journal, first author, co-authors, number of authors,
-   refereed, year) and the best `scixref.maxResults` are shown.
+   refereed, year, collection) and the best `scixref.maxResults` are shown.
 
 The output channel **SciX** shows the queries and scores (never the token).
 
@@ -68,6 +69,7 @@ The output channel **SciX** shows the queries and scores (never the token).
 | `scixref.maxResults` | `5` | Papers shown per citation. |
 | `scixref.insertFormat` | `"{url}"` | Text inserted after the citation, always with one blank before and after it; `{url}`, `{bibcode}`, `{doi}`, `{doiUrl}`. Can differ per language, e.g. `"[markdown]": {"scixref.insertFormat": "[{bibcode}]({url})"}`. |
 | `scixref.referenceService` | `auto` | Also ask the SciX reference resolver: `auto` (full references with journal, volume and page), `always`, `never`. |
+| `scixref.collections` | `["astrophysics", "astronomy", "physics"]` | Preferred SciX collections, most preferred first: their papers rank higher, and first author and year are also searched in the first one only. `[]` switches this off. |
 | `scixref.journals` | `{}` | More journals: name as written (lower case) → SciX bibstem. |
 | `scixref.apiUrl` | `https://api.scixplorer.org/v1` | SciX API. |
 

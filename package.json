@@ -37,6 +37,12 @@
           "maximum": 25,
           "description": "Number of papers shown for a citation."
         },
+        "scixref.collections": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["astrophysics", "astronomy", "physics"],
+          "markdownDescription": "Preferred SciX collections, most preferred first: their papers rank higher (+0.1 for the first, +0.05 for the second, +0.03 for the third, ...), and the first author and year are also searched in the first one only (a broad collection such as `physics` would not help there). Collections: `astrophysics` (narrow SciX discipline), `astronomy` (broad ADS collection), `physics`, `planetary`, `heliophysics`, `earthscience`, `general`, ... An empty list switches this off."
+        },
         "scixref.insertFormat": {
           "type": "string",
           "default": "{url}",

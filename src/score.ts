@@ -20,6 +20,8 @@ export interface Doc {
   doctype?: string;
   property?: string[];
   citation_count?: number;
+  /** The SciX collections ("astronomy", "physics", "general", "earthscience", ...). */
+  database?: string[];
 }
 
 /** A document with its score for the citation. */
@@ -31,7 +33,30 @@ export interface Candidate {
 }
 
 /** The fields asked for in each search. */
-export const FIELDS = "bibcode,title,author,year,pub,volume,page,doi,doctype,property,citation_count";
+export const FIELDS = "bibcode,title,author,year,pub,volume,page,doi,doctype,property,citation_count,database";
+
+/**
+ * The preferred SciX collections, most preferred first (setting `scixref.collections`).
+ * "astrophysics" is the narrow SciX discipline; "astronomy" is the broad ADS collection
+ * (also planetary, heliophysics and some unrelated papers).
+ */
+export const DEFAULT_COLLECTIONS = ["astrophysics", "astronomy", "physics"];
+
+/**
+ * The bonus of a document in a preferred collection: 0.1 for the first, 0.05 for the
+ * second, 0.03 for the third: 0.1 / (k + 1) for the k-th (counted from 0); only the best of
+ * its collections counts.
+ */
+export function collectionBonus(d: Doc, collections: string[]): { bonus: number; collection: string } | null {
+  const ranks = (d.database ?? [])
+    .map((x) => collections.findIndex((c) => c.toLowerCase() === x.toLowerCase()))
+    .filter((k) => k >= 0);
+  if (ranks.length === 0) {
+    return null;
+  }
+  const k = Math.min(...ranks);
+  return { bonus: round2(0.1 / (k + 1)), collection: collections[k] };
+}
 
 /** Below this score the best candidate is not a clear match (pylamda `BEST_MIN_SCORE`). */
 export const BEST_MIN_SCORE = 0.3;
@@ -72,9 +97,10 @@ function round2(x: number): number {
  *
  * @param c The citation.
  * @param d The SciX document.
- * @returns Score (about 0 to 1.5) and the reasons.
+ * @param collections The preferred SciX collections, most preferred first.
+ * @returns Score (about 0 to 1.6) and the reasons.
  */
-export function score(c: ParsedCitation, d: Doc): Candidate {
+export function score(c: ParsedCitation, d: Doc, collections: string[] = DEFAULT_COLLECTIONS): Candidate {
   let s = 0;
   const why: string[] = [];
   const add = (x: number, reason: string): void => {
@@ -122,6 +148,10 @@ export function score(c: ParsedCitation, d: Doc): Candidate {
   }
   if (c.year && d.year === String(c.year + 1)) {
     add(-0.05, "year + 1");
+  }
+  const coll = collectionBonus(d, collections);
+  if (coll) {
+    add(coll.bonus, coll.collection);
   }
   return { doc: d, score: round2(s), why };
 }

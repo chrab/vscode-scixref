@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { authorList, formatInsert, hasBibcode, insertText, scixUrl, title } from "../format";
 import { parseCitations } from "../parse";
 import { buildQueries, compoundQuery } from "../query";
-import { Doc, isAuthor, propose, rank, score } from "../score";
+import { collectionBonus, Doc, isAuthor, propose, rank, score } from "../score";
 import { parseResolved, Resolved, ScixClient, ScixError } from "../scix";
 import { findPapers, useReferenceService } from "../search";
 
@@ -46,6 +46,18 @@ describe("queries", () => {
     );
   });
 
+  it("first author and year also in the first preferred collection", () => {
+    assert.deepEqual(
+      buildQueries(cite("Yang et al. (2010)"), ["astronomy", "physics"]).map((q) => q.q),
+      ['author:"^Yang" year:2010', 'author:"^Yang" year:2010 collection:astronomy'],
+    );
+    assert.deepEqual(
+      buildQueries(cite("doi:10.1234/x"), ["astronomy"]).map((q) => q.q),
+      ['doi:"10.1234/x"'],
+      "identifiers need no collection",
+    );
+  });
+
   it("only identifiers when there are some", () => {
     assert.deepEqual(
       buildQueries(cite("Rab+ 2021 arXiv:2103.01234v2 doi:10.1234/x")).map((q) => q.q),
@@ -56,6 +68,30 @@ describe("queries", () => {
   it("a compound surname", () => {
     assert.equal(compoundQuery(cite("Hernández Vera et al. 2017"))?.q, 'author:"^Hernández Vera" year:2017-2018');
     assert.equal(compoundQuery(cite("Wu & Li 2019")), null);
+  });
+});
+
+describe("collections", () => {
+  const yang = (database: string[]): Doc => ({ bibcode: `2010X${database.join("")}`, author: ["Yang, B."], year: "2010", database });
+
+  it("gives the preferred collections a bonus, the first the most", () => {
+    const order = ["astronomy", "physics"];
+    assert.deepEqual(collectionBonus(yang(["astronomy"]), order), { bonus: 0.1, collection: "astronomy" });
+    assert.deepEqual(collectionBonus(yang(["physics"]), order), { bonus: 0.05, collection: "physics" });
+    assert.deepEqual(collectionBonus(yang(["physics", "astronomy"]), order)?.collection, "astronomy");
+    assert.equal(collectionBonus(yang(["general"]), order), null);
+    assert.equal(collectionBonus(yang(["astronomy"]), []), null);
+  });
+
+  it("ranks astronomy first, physics second, then the rest", () => {
+    const c = cite("Yang et al. (2010)");
+    const docs = [yang(["general"]), yang(["physics"]), yang(["earthscience"]), yang(["astronomy"])];
+    const ranked = rank(docs.map((d) => score(c, d)));
+    assert.deepEqual(
+      ranked.slice(0, 2).map((x) => x.doc.database?.[0]),
+      ["astronomy", "physics"],
+    );
+    assert.ok(ranked[0].why.includes("astronomy"));
   });
 });
 
@@ -236,8 +272,9 @@ describe("findPapers", () => {
       resolve: () => slow<Resolved[]>([{ refstring: "", score: 1, bibcode: RAB2020.bibcode }]),
     };
     const r = await findPapers(cite("Rab, Kamp et al. 2020, A&A 638, A80"), client, { referenceService: "auto" });
-    // first author; with co-author; any order; journal, volume, page; reference service
-    assert.equal(most, 5);
+    // first author (all, preferred collections); with co-author; any order; journal, volume, page;
+    // reference service
+    assert.equal(most, 6);
     assert.equal(r.candidates[0].doc.bibcode, RAB2020.bibcode);
   });
 

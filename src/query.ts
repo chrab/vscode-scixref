@@ -32,10 +32,17 @@ export function arxivBase(id: string): string {
  * Identifiers give only identifier queries. Otherwise: first author and year; first author
  * with the co-authors (also in any order); journal, volume and page.
  *
+ * With preferred collections, the first author and year are also searched in the first
+ * of them only: a common name ("Yang et al. 2010") has more papers than one search
+ * returns, and most of them are from other fields. Only the first collection, because a
+ * broad one such as "physics" would fill the search again (5468 papers of "Yang" in 2010:
+ * 53 in astrophysics, 113 in astronomy, 3194 in astronomy or physics).
+ *
  * @param c The citation.
+ * @param collections The preferred SciX collections ("astronomy", "physics", ...).
  * @returns The queries (empty if the citation has too little to search).
  */
-export function buildQueries(c: ParsedCitation): Query[] {
+export function buildQueries(c: ParsedCitation, collections: string[] = []): Query[] {
   const out: Query[] = [];
   if (c.ids.bibcode) {
     out.push({ q: `bibcode:${quote(c.ids.bibcode)}`, why: "bibcode" });
@@ -52,6 +59,12 @@ export function buildQueries(c: ParsedCitation): Query[] {
   if (c.firstAuthor && c.year) {
     const first = quote(`^${c.firstAuthor}`);
     out.push({ q: `author:${first} year:${c.year}`, why: "first author and year" });
+    if (collections.length > 0) {
+      out.push({
+        q: `author:${first} year:${c.year} collection:${collections[0]}`,
+        why: `first author and year, ${collections[0]}`,
+      });
+    }
     if (c.coAuthors.length > 0) {
       const co = c.coAuthors
         .slice(0, 3)

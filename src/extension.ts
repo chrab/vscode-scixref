@@ -5,7 +5,7 @@
 import * as vscode from "vscode";
 import { authorList, citationEnd, doiUrl, hasBibcode, insertText, scixUrl, title } from "./format";
 import { isSearchable, parseCitations, ParsedCitation, ParseOptions, summary } from "./parse";
-import { Candidate } from "./score";
+import { Candidate, DEFAULT_COLLECTIONS } from "./score";
 import { ScixClient, ScixError } from "./scix";
 import { findPapers, ReferenceServiceMode, SearchResult } from "./search";
 
@@ -220,6 +220,7 @@ async function search(ctx: vscode.ExtensionContext): Promise<void> {
         return findPapers(c, client(token!), {
           maxResults: config().get<number>("maxResults", 5),
           referenceService: config().get<ReferenceServiceMode>("referenceService", "auto"),
+          collections: config().get<string[]>("collections", DEFAULT_COLLECTIONS),
           signal: ctrl.signal,
         });
       },
