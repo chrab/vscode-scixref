@@ -32,7 +32,7 @@ export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 export interface ClientOptions {
   apiUrl?: string;
   fetch?: FetchFn;
-  /** Gets each request (method and URL path with query), for a log. */
+  /** Gets each request (method, URL path with query, HTTP status and time), for a log. */
   log?: (line: string) => void;
 }
 
@@ -54,7 +54,7 @@ export class ScixClient {
   }
 
   private async request(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
-    this.log?.(`${method} ${path}`);
+    const t0 = Date.now();
     let r: Response;
     try {
       r = await this.fetchFn(`${this.api}${path}`, {
@@ -73,6 +73,7 @@ export class ScixClient {
       }
       throw new ScixError(`SciX request failed: ${(err as Error).message}`);
     }
+    this.log?.(`${method} ${path} → ${r.status} (${Date.now() - t0} ms)`);
     const remaining = r.headers.get("x-ratelimit-remaining");
     const reset = r.headers.get("x-ratelimit-reset");
     if (remaining !== null && reset !== null) {

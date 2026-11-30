@@ -56,36 +56,33 @@ export async function findPapers(c: ParsedCitation, client: Client, opt: SearchO
   const docs = new Map<string, Doc>();
   const queries: Query[] = [];
   const notes: string[] = [];
-  const run = async (q: Query): Promise<void> => {
-    queries.push(q);
-    for (const d of await client.search(q.q, FIELDS, rows, opt.signal)) {
+  const add = (found: Doc[]): void => {
+    for (const d of found) {
       if (!docs.has(d.bibcode)) {
         docs.set(d.bibcode, d);
       }
     }
   };
+  /** Run queries at the same time; merge their documents in query order. */
+  const runAll = async (qs: Query[]): Promise<void> => {
+    queries.push(...qs);
+    const found = await Promise.all(qs.map((q) => client.search(q.q, FIELDS, rows, opt.signal)));
+    found.forEach(add);
+  };
 
-  for (const q of buildQueries(c)) {
-    await run(q);
-  }
-  const scored = (): Candidate[] => [...docs.values()].map((d) => score(c, d));
-  const best = (): number => Math.max(0, ...scored().map((x) => x.score));
-  const compound = compoundQuery(c);
-  if (compound && best() < BEST_MIN_SCORE) {
-    await run(compound);
-  }
+  // the reference service runs at the same time as the queries
+  const ask = useReferenceService(c, opt.referenceService ?? "auto");
+  const resolving = ask ? client.resolve([c.text], opt.signal).then((r) => r[0] ?? null) : Promise.resolve(null);
+  resolving.catch(() => undefined); // handled below; avoids an unhandled rejection if a query fails first
+  await runAll(buildQueries(c));
 
-  // the reference service: its paper gets a bonus (and is fetched if no query found it)
   let resolved: { bibcode: string; score: number } | null = null;
-  if (useReferenceService(c, opt.referenceService ?? "auto")) {
+  if (ask) {
     try {
-      const [r] = await client.resolve([c.text], opt.signal);
+      const r = await resolving;
       if (r?.bibcode) {
         resolved = { bibcode: r.bibcode, score: r.score };
         notes.push(`reference service: ${r.bibcode} (score ${r.score})`);
-        if (!docs.has(r.bibcode)) {
-          await run({ q: `bibcode:"${r.bibcode}"`, why: "named by the reference service" });
-        }
       } else {
         notes.push("reference service: not resolved");
       }
@@ -96,6 +93,19 @@ export async function findPapers(c: ParsedCitation, client: Client, opt: SearchO
       notes.push(`reference service failed: ${(err as Error).message}`);
     }
   }
+
+  // second round, only if needed: a compound surname, the paper of the reference service
+  const scored = (): Candidate[] => [...docs.values()].map((d) => score(c, d));
+  const best = Math.max(0, ...scored().map((x) => x.score));
+  const more: Query[] = [];
+  const compound = compoundQuery(c);
+  if (compound && best < BEST_MIN_SCORE) {
+    more.push(compound);
+  }
+  if (resolved && !docs.has(resolved.bibcode)) {
+    more.push({ q: `bibcode:"${resolved.bibcode}"`, why: "named by the reference service" });
+  }
+  await runAll(more);
 
   const cands = scored().map((x) =>
     resolved && x.doc.bibcode === resolved.bibcode

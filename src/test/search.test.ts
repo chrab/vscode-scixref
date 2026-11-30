@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { authorList, formatInsert, hasBibcode, scixUrl, title } from "../format";
+import { authorList, formatInsert, hasBibcode, insertText, scixUrl, title } from "../format";
 import { parseCitations } from "../parse";
 import { buildQueries, compoundQuery } from "../query";
 import { Doc, isAuthor, propose, rank, score } from "../score";
@@ -221,6 +221,26 @@ describe("findPapers", () => {
     assert.deepEqual(r2.notes, ["reference service failed: HTTP 503"]);
   });
 
+  it("runs the queries and the reference service at the same time", async () => {
+    let open = 0;
+    let most = 0;
+    const slow = async <T>(value: T): Promise<T> => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((r) => setTimeout(r, 20));
+      open -= 1;
+      return value;
+    };
+    const client = {
+      search: (q: string) => slow(q.startsWith('bibstem:"A&A"') ? [RAB2020] : []),
+      resolve: () => slow<Resolved[]>([{ refstring: "", score: 1, bibcode: RAB2020.bibcode }]),
+    };
+    const r = await findPapers(cite("Rab, Kamp et al. 2020, A&A 638, A80"), client, { referenceService: "auto" });
+    // first author; with co-author; any order; journal, volume, page; reference service
+    assert.equal(most, 5);
+    assert.equal(r.candidates[0].doc.bibcode, RAB2020.bibcode);
+  });
+
   it("limits the results", async () => {
     const many = Array.from({ length: 9 }, (_, k) => ({ ...RAB2020B, bibcode: `2020X${k}` }));
     const r = await findPapers(cite("Rab 2020"), fakeClient({ 'author:"^Rab"': many }), { maxResults: 3, referenceService: "never" });
@@ -237,6 +257,13 @@ describe("format", () => {
       " [2021ApJ...900...12R](https://scixplorer.org/abs/2021ApJ...900...12R) https://doi.org/10.1/x",
     );
     assert.equal(formatInsert(" {doi}", "B"), " ");
+  });
+
+  it("puts one blank before and after the inserted text", () => {
+    const url = "https://scixplorer.org/abs/2021ApJ...900...12R";
+    assert.equal(insertText("{url}", "2021ApJ...900...12R"), ` ${url} `);
+    assert.equal(insertText("  {url} ", "2021ApJ...900...12R"), ` ${url} `);
+    assert.equal(insertText("[{bibcode}]({url})", "2021ApJ...900...12R"), ` [2021ApJ...900...12R](${url}) `);
   });
 
   it("finds a bibcode already in a line", () => {

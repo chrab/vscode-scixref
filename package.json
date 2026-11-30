@@ -39,9 +39,9 @@
         },
         "scixref.insertFormat": {
           "type": "string",
-          "default": " {url}",
+          "default": "{url}",
           "scope": "language-overridable",
-          "markdownDescription": "Text inserted after the selection. Placeholders: `{url}` (SciX abstract page), `{bibcode}`, `{doi}`, `{doiUrl}`. Can differ per language, e.g. for Markdown `\" [{bibcode}]({url})\"`."
+          "markdownDescription": "Text inserted after the selection, always with one blank before and after it. Placeholders: `{url}` (SciX abstract page), `{bibcode}`, `{doi}`, `{doiUrl}`. Can differ per language, e.g. for Markdown `\"[{bibcode}]({url})\"`."
         },
         "scixref.referenceService": {
           "type": "string",

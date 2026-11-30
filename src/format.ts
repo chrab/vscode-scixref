@@ -33,6 +33,14 @@ export function formatInsert(template: string, bibcode: string, doi?: string): s
   return template.replace(/\{(url|bibcode|doi|doiUrl)\}/g, (_m, k: string) => values[k]);
 }
 
+/**
+ * The text to insert after a citation: the template filled in, with exactly one blank
+ * before and after it (blanks of the template at its ends are dropped).
+ */
+export function insertText(template: string, bibcode: string, doi?: string): string {
+  return ` ${formatInsert(template, bibcode, doi).trim()} `;
+}
+
 /** Whether a text has the bibcode already (as is, or "&" encoded in a link). */
 export function hasBibcode(text: string, bibcode: string): boolean {
   return text.includes(bibcode) || text.includes(bibcode.replace(/&/g, "%26"));

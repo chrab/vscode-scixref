@@ -3,7 +3,7 @@
  */
 
 import * as vscode from "vscode";
-import { authorList, citationEnd, doiUrl, formatInsert, hasBibcode, scixUrl, title } from "./format";
+import { authorList, citationEnd, doiUrl, hasBibcode, insertText, scixUrl, title } from "./format";
 import { isSearchable, parseCitations, ParsedCitation, ParseOptions, summary } from "./parse";
 import { Candidate } from "./score";
 import { ScixClient, ScixError } from "./scix";
@@ -118,7 +118,7 @@ async function act(
   if (hasBibcode(lines, d.bibcode)) {
     actions.push({ label: "$(check) The link is there already", run: () => Promise.resolve() });
   } else {
-    const text = formatInsert(config(doc).get<string>("insertFormat", " {url}"), d.bibcode, doi);
+    const text = insertText(config(doc).get<string>("insertFormat", "{url}"), d.bibcode, doi);
     actions.push({
       label: "$(insert) Insert link after the citation",
       description: text.trim(),
@@ -165,7 +165,11 @@ async function act(
 function client(token: string): ScixClient {
   return new ScixClient(token, {
     apiUrl: config().get<string>("apiUrl"),
-    log: (line) => log.appendLine(line.replace(/^GET \/search\/query\?/, "search: ")),
+    // "GET /search/query?q=...&fl=...&rows=25 → 200 (420 ms)" → "  search: author:"^Rab" year:2021 → 200 (420 ms)"
+    log: (line) => {
+      const m = /^GET \/search\/query\?(\S+)(.*)$/.exec(line);
+      log.appendLine(`  ${m ? `search: ${new URLSearchParams(m[1]).get("q")}${m[2]}` : line}`);
+    },
   });
 }
 

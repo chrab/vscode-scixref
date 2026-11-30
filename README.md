@@ -54,6 +54,8 @@ example.
 2. `author:"^First" year:Y`; with co-authors `author:"^First" author:"Co" year:Y-(Y+1)`
    (and in any order); with journal, volume and page `bibstem:"A&A" volume:638 page:A80`.
 3. Optionally the SciX reference service (`/reference/text`), see `scixref.referenceService`.
+   All queries and the reference service run at the same time; a second round (compound
+   surname, the paper named by the reference service) runs only when needed.
 4. The papers are scored (volume, page, journal, first author, co-authors, number of authors,
    refereed, year) and the best `scixref.maxResults` are shown.
 
@@ -64,7 +66,7 @@ The output channel **SciX** shows the queries and scores (never the token).
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `scixref.maxResults` | `5` | Papers shown per citation. |
-| `scixref.insertFormat` | `" {url}"` | Text inserted after the citation; `{url}`, `{bibcode}`, `{doi}`, `{doiUrl}`. Can differ per language, e.g. `"[markdown]": {"scixref.insertFormat": " [{bibcode}]({url})"}`. |
+| `scixref.insertFormat` | `"{url}"` | Text inserted after the citation, always with one blank before and after it; `{url}`, `{bibcode}`, `{doi}`, `{doiUrl}`. Can differ per language, e.g. `"[markdown]": {"scixref.insertFormat": "[{bibcode}]({url})"}`. |
 | `scixref.referenceService` | `auto` | Also ask the SciX reference resolver: `auto` (full references with journal, volume and page), `always`, `never`. |
 | `scixref.journals` | `{}` | More journals: name as written (lower case) → SciX bibstem. |
 | `scixref.apiUrl` | `https://api.scixplorer.org/v1` | SciX API. |
