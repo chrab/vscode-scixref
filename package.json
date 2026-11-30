@@ -1,0 +1,83 @@
+{
+  "name": "scixref",
+  "displayName": "SciX reference search",
+  "description": "Select a citation such as 'Rab et al. (2020)' in any file and find the paper in SciX (NASA Science Explorer)",
+  "version": "0.1.0",
+  "publisher": "chrab",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/chrab/vscode-scixref.git" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "keywords": ["SciX", "ADS", "astronomy", "citation", "reference", "bibcode"],
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "scixref.search", "title": "Search in SciX", "category": "SciX" },
+      { "command": "scixref.showParsed", "title": "Show parsed citation", "category": "SciX" },
+      { "command": "scixref.setToken", "title": "Set API token", "category": "SciX" },
+      { "command": "scixref.clearToken", "title": "Remove API token", "category": "SciX" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "scixref.search", "when": "editorHasSelection", "group": "navigation@95" }
+      ],
+      "commandPalette": [
+        { "command": "scixref.search", "when": "editorIsOpen" },
+        { "command": "scixref.showParsed", "when": "editorIsOpen" }
+      ]
+    },
+    "configuration": {
+      "title": "SciX reference search",
+      "properties": {
+        "scixref.maxResults": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Number of papers shown for a citation."
+        },
+        "scixref.insertFormat": {
+          "type": "string",
+          "default": " {url}",
+          "scope": "language-overridable",
+          "markdownDescription": "Text inserted after the selection. Placeholders: `{url}` (SciX abstract page), `{bibcode}`, `{doi}`, `{doiUrl}`. Can differ per language, e.g. for Markdown `\" [{bibcode}]({url})\"`."
+        },
+        "scixref.referenceService": {
+          "type": "string",
+          "enum": ["auto", "always", "never"],
+          "default": "auto",
+          "enumDescriptions": [
+            "Use the SciX reference resolver only for full references (journal, volume and page).",
+            "Always also ask the SciX reference resolver.",
+            "Never use the SciX reference resolver."
+          ],
+          "description": "Also resolve the citation with the SciX reference service (/reference/text)."
+        },
+        "scixref.journals": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "default": {},
+          "markdownDescription": "More journal names for the parser: name as written (lower case) → SciX bibstem, e.g. `{\"mol. astrophys.\": \"MolAs\"}`."
+        },
+        "scixref.apiUrl": {
+          "type": "string",
+          "default": "https://api.scixplorer.org/v1",
+          "description": "Base URL of the SciX API."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "test": "tsc -p . && node --test \"out/test/**/*.test.js\"",
+    "probe": "tsc -p . && node out/probe.js",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.90.0",
+    "typescript": "~5.9.0"
+  }
+}
