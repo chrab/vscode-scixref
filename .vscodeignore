@@ -6,3 +6,4 @@ out/probe.*
 **/*.map
 tsconfig.json
 node_modules/**
+images/icon.svg

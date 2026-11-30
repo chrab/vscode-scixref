@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- SciX reference search icon: a magnifying glass with a star -->
+  <rect x="8" y="8" width="240" height="240" rx="44" fill="#13294f"/>
+  <line x1="160" y1="160" x2="206" y2="206" stroke="#ffffff" stroke-width="24" stroke-linecap="round"/>
+  <circle cx="112" cy="112" r="64" fill="none" stroke="#ffffff" stroke-width="18"/>
+  <path d="M112 72 C116 102 122 108 152 112 C122 116 116 122 112 152 C108 122 102 116 72 112 C102 108 108 102 112 72 Z"
+        fill="#f2b33d"/>
+</svg>

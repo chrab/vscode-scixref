@@ -4,6 +4,7 @@
   "description": "Select a citation such as 'Rab et al. (2020)' in any file and find the paper in SciX (NASA Science Explorer)",
   "version": "0.1.0",
   "publisher": "chrab",
+  "icon": "images/icon.png",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/chrab/vscode-scixref.git" },
   "engines": { "vscode": "^1.90.0" },
