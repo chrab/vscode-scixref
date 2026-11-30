@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (2026-11-30)
+
+First stable release: No functional changes since 0.1.0.
+
+- Releases are published to the VS Code Marketplace and to Open VSX by GitHub Actions
+  with trusted publishing.
+
 ## 0.1.0
 
 First preview release.
