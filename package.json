@@ -1,7 +1,7 @@
 {
   "name": "scixref",
   "displayName": "SciX reference search",
-  "description": "Select a citation such as 'Rab et al. (2020)' in any file and find the paper in SciX (NASA Science Explorer)",
+  "description": "Find the paper of a selected citation such as 'Rab et al. (2020)' in SciX (NASA ADS)",
   "version": "0.1.0",
   "publisher": "chrab",
   "icon": "images/icon.png",

@@ -1,10 +1,9 @@
 /**
  * Parse text that looks like one or more citations into structured citations.
  *
- * Pure functions, no `vscode` import. The rules are ported from pylamda
- * (`catalogue.py`: `parse`, `split_segments`, `_author_names`) and generalised:
- * Unicode names, two-letter surnames, the astronomy short form "Rab+ 2021" / "Rab+21",
- * identifiers (DOI, arXiv ID, bibcode, SciX/ADS link), comment markers of source code.
+ * Pure functions, no `vscode` import. The parser handles Unicode names, two-letter
+ * surnames, the astronomy short form "Rab+ 2021" / "Rab+21", identifiers (DOI, arXiv ID,
+ * bibcode, SciX/ADS link) and comment markers of source code.
  *
  * What the parser makes of a text is the {@link ParsedCitation}; the command
  * "SciX: Show parsed citation" shows it, and `test/parse-cases.json` fixes it.
@@ -65,7 +64,7 @@ const PARTICLE =
 const CORE = "(?:[DLO]['’]\\s?)?\\p{Lu}\\p{Ll}+(?:\\p{Lu}\\p{Ll}+)?(?:[-'’]\\p{Lu}?\\p{Ll}+)*";
 const SURNAME = new RegExp(`(?<![${LETTER}'’-])${PARTICLE}${CORE}(?![${LETTER}])`, "gu");
 
-/** What may follow an author name (pylamda `_AFTER_AUTHOR`, plus "+"). */
+/** What may follow an author name (also "+", as in "Rab+ 2021"). */
 const AFTER_AUTHOR = /^\s*(?:et\.?\s*al|&|and(?![\p{L}])|,|\+|\p{Lu}\.|\(?(?:1[89]|20)\d\d|$)/u;
 /** The same for two-letter surnames ("Li", "Wu"): no "+" ("He+OH" is not an author). */
 const AFTER_SHORT_AUTHOR = /^\s*(?:et\.?\s*al|&|and(?![\p{L}])|,|\p{Lu}\.|\(?(?:1[89]|20)\d\d)/u;
@@ -76,7 +75,7 @@ const ET_AL = /et\.?\s*al|(?<=[\p{L}\p{M}])\+(?=\s*(?:\d|[,;)]|$))|\band\s+(?:co
 /** Capitalised words that are not surnames (lower case). */
 const NOT_NAMES = new Set(
   (
-    // from pylamda
+    // words of reference lists and data files
     "from rates rate collision collisions coll downward data scaled using the rotational vibrational excitation " +
     "quantum mechanical study transitions induced atoms molecules by of and with in astron astrophys phys chem rev " +
     "lett mon not soc astrophysical journal vol priv comm private communication see also table extrapolation " +
@@ -241,7 +240,7 @@ export function cleanText(text: string): string {
   return text.normalize("NFC").replace(COMMENT_LEADER, "").replace(/\s+/g, " ").trim();
 }
 
-/** Surnames in the text before the year; author-like ones first (pylamda `_author_names`). */
+/** Surnames in the text before the year; author-like ones first. */
 export function authorNames(head: string, table: JournalTable = journalTable()): string[] {
   const j = journalsIn(head, table)[0];
   const part = j ? head.slice(0, j.start) : head;
@@ -273,7 +272,7 @@ export function authorNames(head: string, table: JournalTable = journalTable()):
   return found.slice(first).map((m) => m.text);
 }
 
-/** Where the text between two cited years splits (pylamda `_cut`; "+" only with blanks around it). */
+/** Where the text between two cited years splits ("+" only with blanks around it). */
 function cut(between: string, table: JournalTable): number | null {
   const patterns: RegExp[] = [/;|\s\+\s/g, /,\s(?=\p{Lu}\p{Ll})/gu, /&|\band\b/g];
   for (const [k, re] of patterns.entries()) {
@@ -296,7 +295,7 @@ function cut(between: string, table: JournalTable): number | null {
   return null;
 }
 
-/** Parts of a text that cite one paper each, with their start in the text (pylamda `split_segments`). */
+/** Parts of a text that cite one paper each, with their start in the text. */
 export function splitCitations(text: string, opt: ParseOptions = {}): Match[] {
   const table = journalTable(opt.journals);
   const years = yearsIn(text, opt.currentYear ?? new Date().getFullYear());
@@ -344,7 +343,7 @@ export function splitCitations(text: string, opt: ParseOptions = {}): Match[] {
 }
 
 /**
- * Parse one citation (pylamda `parse`).
+ * Parse one citation.
  *
  * @param segment The text of one citation.
  * @param opt Extra journals, current year.

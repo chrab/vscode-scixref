@@ -2,11 +2,11 @@
  * Journal names as they are written in citations, mapped to the SciX/ADS bibstem.
  *
  * Keys are lower case. They match as whole words (case-insensitive); the longest key wins.
- * The first part comes from pylamda (`catalogue.JOURNALS`); the rest are common astronomy,
- * physics and chemistry journals. Users can add entries with the setting `scixref.journals`.
+ * Common astronomy, physics and chemistry journals. Users can add entries with the setting
+ * `scixref.journals`.
  */
 export const JOURNALS: Readonly<Record<string, string>> = {
-  // from pylamda
+  // astronomy and molecular physics: the most cited
   mnras: "MNRAS",
   "m.n.r.a.s.": "MNRAS",
   "mon. not. r. astron. soc.": "MNRAS",

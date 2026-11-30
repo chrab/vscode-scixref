@@ -1,6 +1,5 @@
 /**
- * Scores of SciX documents for a parsed citation (ported from pylamda `refsearch.score`,
- * without the molecule-specific parts) and the proposal.
+ * Scores of SciX documents for a parsed citation, and the proposal.
  *
  * Pure functions, no `vscode` import.
  */
@@ -58,9 +57,9 @@ export function collectionBonus(d: Doc, collections: string[]): { bonus: number;
   return { bonus: round2(0.1 / (k + 1)), collection: collections[k] };
 }
 
-/** Below this score the best candidate is not a clear match (pylamda `BEST_MIN_SCORE`). */
+/** Below this score the best candidate is not a clear match. */
 export const BEST_MIN_SCORE = 0.3;
-/** The lead the best candidate needs over the second for a proposal (pylamda `BEST_MARGIN`). */
+/** The lead the best candidate needs over the second for a proposal. */
 export const BEST_MARGIN = 0.15;
 
 /** Lower case, without accents ("Schröder" → "schroder"). */
@@ -79,7 +78,7 @@ export function nameForms(text: string): string[] {
  * Whether a surname from a citation is the surname of a SciX author ("Yang, Benhui").
  *
  * Equal, or the SciX surname starts or ends with it ("Hernández" = "Hernández Vera",
- * "Tak" = "van der Tak"); accents and umlauts in both spellings (pylamda `is_first_author`).
+ * "Tak" = "van der Tak"); accents and umlauts in both spellings.
  */
 export function isAuthor(name: string, scixAuthor: string): boolean {
   const surname = scixAuthor.split(",")[0];
@@ -161,7 +160,7 @@ export function rank(cands: Candidate[]): Candidate[] {
   return [...cands].sort((a, b) => b.score - a.score || (b.doc.citation_count ?? 0) - (a.doc.citation_count ?? 0));
 }
 
-/** The proposed candidate (★) and why, or null (pylamda `propose`, plus identifiers). */
+/** The proposed candidate (★) and why, or null. */
 export function propose(cands: Candidate[]): { bibcode: string; reason: string } | null {
   const id = cands.filter((c) => c.why.includes("bibcode") || c.why.includes("DOI"));
   if (id.length === 1) {

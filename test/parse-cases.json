@@ -69,7 +69,7 @@
   {"input": "Astrophysical Journal 718, 1062, Yang 2010",
    "expect": [{"firstAuthor": null, "journal": {"text": "Astrophysical Journal", "bibstem": "ApJ"}, "volume": "718", "page": "1062"}]},
 
-  {"note": "pylamda parse cases",
+  {"note": "citations in molecular data files",
    "input": "from Yang et al. (2010).",
    "expect": [{"firstAuthor": "Yang", "coAuthors": [], "year": 2010, "journal": null}]},
   {"input": "Roueff & Le Bourlot 1990, A&A, 236, 515",

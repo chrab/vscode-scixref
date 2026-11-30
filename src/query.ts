@@ -1,5 +1,5 @@
 /**
- * SciX search queries for a parsed citation (ported from pylamda `refsearch.search`).
+ * SciX search queries for a parsed citation.
  *
  * Pure functions, no `vscode` import.
  */
