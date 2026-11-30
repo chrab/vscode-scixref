@@ -5,7 +5,7 @@ import { parseCitations } from "../parse";
 import { buildQueries, compoundQuery } from "../query";
 import { collectionBonus, Doc, isAuthor, propose, rank, score } from "../score";
 import { parseResolved, Resolved, ScixClient, ScixError } from "../scix";
-import { findPapers, useReferenceService } from "../search";
+import { findPapers, referenceServicePlan } from "../search";
 
 const OPT = { currentYear: 2026 };
 const cite = (t: string) => parseCitations(t, OPT)[0];
@@ -228,22 +228,48 @@ describe("findPapers", () => {
       score: 1,
       bibcode: RAB2020.bibcode,
     });
-    const r = await findPapers(cite("Rab et al. 2020, A&A 638, A80"), client, { maxResults: 5 });
+    const r = await findPapers(cite("Rab et al. 2020, A&A 638, A80"), client, { maxResults: 5, referenceService: "always" });
     assert.deepEqual(
       r.candidates.map((x) => x.doc.bibcode),
       [RAB2020.bibcode, RAB2020B.bibcode],
     );
     assert.ok(r.candidates[0].why.includes("reference service 1"));
     assert.equal(r.proposal?.bibcode, RAB2020.bibcode);
-    assert.equal(client.resolveCalls(), 1, "auto: a full reference goes to the reference service");
+    assert.equal(client.resolveCalls(), 1);
   });
 
-  it("asks the reference service only as set", async () => {
-    const c = cite("Rab+ 2020");
-    assert.equal(useReferenceService(c, "auto"), false);
-    assert.equal(useReferenceService(c, "always"), true);
-    assert.equal(useReferenceService(cite("Rab 2020, A&A 638, A80"), "never"), false);
-    assert.equal(useReferenceService(cite("doi:10.1234/x"), "always"), false, "identifiers need no resolver");
+  it("asks the reference service only as set", () => {
+    const short = cite("Rab+ 2020");
+    const full = cite("Rab 2020, A&A 638, A80");
+    assert.equal(referenceServicePlan(short, "auto"), "no");
+    assert.equal(referenceServicePlan(full, "auto"), "fallback");
+    assert.equal(referenceServicePlan(short, "always"), "parallel");
+    assert.equal(referenceServicePlan(full, "never"), "no");
+    assert.equal(referenceServicePlan(cite("doi:10.1234/x"), "always"), "no", "identifiers need no resolver");
+  });
+
+  it("does not ask the reference service by default", async () => {
+    const client = fakeClient({}, { refstring: "", score: 1, bibcode: RAB2020.bibcode });
+    await findPapers(cite("Rab et al. 2020, A&A 638, A80"), client);
+    assert.equal(client.resolveCalls(), 0);
+  });
+
+  it("auto: asks the reference service only if no paper matches volume and page", async () => {
+    const answer = { refstring: "", score: 1, bibcode: RAB2020.bibcode };
+    // the journal query finds the paper: no need to ask
+    const found = fakeClient({ 'bibstem:"A&A"': [RAB2020] }, answer);
+    const r = await findPapers(cite("Rab et al. 2020, A&A 638, A80"), found, { referenceService: "auto" });
+    assert.equal(found.resolveCalls(), 0);
+    assert.deepEqual(r.notes, ["reference service: not needed (volume and page match)"]);
+    assert.equal(r.candidates[0].doc.bibcode, RAB2020.bibcode);
+
+    // nothing matches volume and page: ask, then fetch the paper it names
+    const missed = fakeClient({ 'author:"^Rab"': [RAB2020B], 'bibcode:"2020A&A...638A..80R"': [RAB2020] }, answer);
+    const r2 = await findPapers(cite("Rab et al. 2020, A&A 638, A80"), missed, { referenceService: "auto" });
+    assert.equal(missed.resolveCalls(), 1);
+    assert.equal(r2.candidates[0].doc.bibcode, RAB2020.bibcode);
+    assert.ok(r2.candidates[0].why.includes("reference service 1"));
+    assert.equal(r2.queries[r2.queries.length - 1].why, "named by the reference service");
   });
 
   it("fetches the paper named only by the reference service, and survives its failure", async () => {
@@ -271,7 +297,7 @@ describe("findPapers", () => {
       search: (q: string) => slow(q.startsWith('bibstem:"A&A"') ? [RAB2020] : []),
       resolve: () => slow<Resolved[]>([{ refstring: "", score: 1, bibcode: RAB2020.bibcode }]),
     };
-    const r = await findPapers(cite("Rab, Kamp et al. 2020, A&A 638, A80"), client, { referenceService: "auto" });
+    const r = await findPapers(cite("Rab, Kamp et al. 2020, A&A 638, A80"), client, { referenceService: "always" });
     // first author (all, preferred collections); with co-author; any order; journal, volume, page;
     // reference service
     assert.equal(most, 6);

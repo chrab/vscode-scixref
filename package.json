@@ -54,13 +54,13 @@
         "scixref.referenceService": {
           "type": "string",
           "enum": ["auto", "always", "never"],
-          "default": "auto",
+          "default": "never",
           "enumDescriptions": [
-            "Use the SciX reference resolver only for full references (journal, volume and page).",
-            "Always also ask the SciX reference resolver.",
-            "Never use the SciX reference resolver."
+            "Fallback: ask the SciX reference service only for a full reference (journal, volume and page) when no paper of the normal queries matches its volume and page.",
+            "Always also ask the SciX reference service, at the same time as the normal queries.",
+            "Never use the SciX reference service."
           ],
-          "description": "Also resolve the citation with the SciX reference service (/reference/text)."
+          "description": "Also resolve the citation with the SciX reference service (/reference/text). The service can be slow or time out (HTTP 504 after 60 s), so it is off by default."
         },
         "scixref.journals": {
           "type": "object",

@@ -36,7 +36,7 @@ Without a stored token, the extension uses the environment variable `SCIX_API_TO
 | `scixref.maxResults` | `5` | Papers shown per citation. |
 | `scixref.insertFormat` | `"{url}"` | Text inserted after the citation, with one blank before and after it. Placeholders: `{url}`, `{bibcode}`, `{doi}`, `{doiUrl}`. Can differ per language, e.g. `"[markdown]": {"scixref.insertFormat": "[{bibcode}]({url})"}`. |
 | `scixref.collections` | `["astrophysics", "astronomy", "physics"]` | Preferred SciX collections, most preferred first. `[]` switches this off. |
-| `scixref.referenceService` | `auto` | Also ask the SciX reference service: `auto` (only full references with journal, volume and page), `always`, `never`. |
+| `scixref.referenceService` | `never` | Also ask the SciX reference service, which can be slow: `never`; `auto` (fallback for a full reference when no paper matches its volume and page); `always`. |
 | `scixref.journals` | `{}` | More journals: name as written (lower case) → SciX bibstem. |
 | `scixref.apiUrl` | `https://api.scixplorer.org/v1` | SciX API. |
 

@@ -49,8 +49,9 @@ A search needs an identifier, the first author and the year, or journal, volume 
 2. `author:"^First" year:Y`, also only in the first preferred collection
    (`collection:astrophysics`); with co-authors `author:"^First" author:"Co" year:Y-(Y+1)`
    (and in any order); with journal, volume and page `bibstem:"A&A" volume:638 page:A80`.
-3. Optionally the SciX reference service (`/reference/text`).
-   All queries and the reference service run at the same time; a second round (compound
+3. Optionally the SciX reference service (`/reference/text`), off by default: with `auto`
+   only for a full reference when no paper matches its volume and page, with `always` at
+   the same time as the queries. All queries run at the same time; a second round (compound
    surname, the paper named by the reference service) runs only when needed.
 4. The papers are scored (volume, page, journal, first author, co-authors, number of authors,
    refereed, year, collection) and the best `scixref.maxResults` are shown.

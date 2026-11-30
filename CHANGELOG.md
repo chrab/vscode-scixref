@@ -15,7 +15,8 @@ First preview release.
   several citations in one selection, comment markers at line starts.
 - Papers of preferred collections rank first (`scixref.collections`, default
   astrophysics, astronomy, physics).
-- Optional SciX reference service for full references (`scixref.referenceService`).
+- Optional SciX reference service (`scixref.referenceService`, off by default; `auto` uses
+  it as a fallback for full references).
 - All SciX requests of a search run at the same time; the output channel **SciX** shows
   each request with its time.
 - The API token is kept in VS Code's secret storage (**SciX: Set API token**), with the

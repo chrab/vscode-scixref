@@ -219,7 +219,7 @@ async function search(ctx: vscode.ExtensionContext): Promise<void> {
         cancel.onCancellationRequested(() => ctrl.abort());
         return findPapers(c, client(token!), {
           maxResults: config().get<number>("maxResults", 5),
-          referenceService: config().get<ReferenceServiceMode>("referenceService", "auto"),
+          referenceService: config().get<ReferenceServiceMode>("referenceService", "never"),
           collections: config().get<string[]>("collections", DEFAULT_COLLECTIONS),
           signal: ctrl.signal,
         });

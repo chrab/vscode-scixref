@@ -14,6 +14,7 @@ export type ReferenceServiceMode = "auto" | "always" | "never";
 
 export interface SearchOptions {
   maxResults?: number;
+  /** When to ask the SciX reference service (default `never`). */
   referenceService?: ReferenceServiceMode;
   /** The preferred SciX collections, most preferred first (default astrophysics, astronomy, physics). */
   collections?: string[];
@@ -35,12 +36,22 @@ export interface SearchResult {
 /** Score bonus of the paper the reference service names. */
 export const REFERENCE_SERVICE_BONUS = 0.3;
 
-/** Whether the reference service is asked for this citation. */
-export function useReferenceService(c: ParsedCitation, mode: ReferenceServiceMode): boolean {
+/**
+ * When the reference service is asked for this citation.
+ *
+ * - `"parallel"`: at the same time as the queries (mode `always`);
+ * - `"fallback"`: only if no paper of the queries matches volume and page (mode `auto`,
+ *   for a full reference with journal, volume and page);
+ * - `"no"`: not at all (mode `never`, a citation with identifiers, or too little for `auto`).
+ */
+export function referenceServicePlan(c: ParsedCitation, mode: ReferenceServiceMode): "parallel" | "fallback" | "no" {
   if (mode === "never" || Object.keys(c.ids).length > 0) {
-    return false;
+    return "no";
   }
-  return mode === "always" || (c.journal !== null && c.volume !== null && c.page !== null);
+  if (mode === "always") {
+    return "parallel";
+  }
+  return c.journal !== null && c.volume !== null && c.page !== null ? "fallback" : "no";
 }
 
 type Client = Pick<ScixClient, "search" | "resolve">;
@@ -73,14 +84,27 @@ export async function findPapers(c: ParsedCitation, client: Client, opt: SearchO
     found.forEach(add);
   };
 
-  // the reference service runs at the same time as the queries
-  const ask = useReferenceService(c, opt.referenceService ?? "auto");
-  const resolving = ask ? client.resolve([c.text], opt.signal).then((r) => r[0] ?? null) : Promise.resolve(null);
-  resolving.catch(() => undefined); // handled below; avoids an unhandled rejection if a query fails first
+  const scored = (): Candidate[] => [...docs.values()].map((d) => score(c, d, collections));
+  const resolve = () => client.resolve([c.text], opt.signal).then((r) => r[0] ?? null);
+
+  // "parallel": the reference service runs at the same time as the queries
+  const plan = referenceServicePlan(c, opt.referenceService ?? "never");
+  let resolving = plan === "parallel" ? resolve() : null;
+  resolving?.catch(() => undefined); // handled below; avoids an unhandled rejection if a query fails first
   await runAll(buildQueries(c, collections));
 
+  // "fallback": only if no paper matches volume and page
+  if (plan === "fallback") {
+    const matched = scored().some((x) => x.why.includes("volume") && x.why.includes("page"));
+    if (matched) {
+      notes.push("reference service: not needed (volume and page match)");
+    } else {
+      resolving = resolve();
+    }
+  }
+
   let resolved: { bibcode: string; score: number } | null = null;
-  if (ask) {
+  if (resolving) {
     try {
       const r = await resolving;
       if (r?.bibcode) {
@@ -98,7 +122,6 @@ export async function findPapers(c: ParsedCitation, client: Client, opt: SearchO
   }
 
   // second round, only if needed: a compound surname, the paper of the reference service
-  const scored = (): Candidate[] => [...docs.values()].map((d) => score(c, d, collections));
   const best = Math.max(0, ...scored().map((x) => x.score));
   const more: Query[] = [];
   const compound = compoundQuery(c);
