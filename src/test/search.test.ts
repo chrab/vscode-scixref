@@ -167,6 +167,47 @@ describe("client", () => {
     }
   });
 
+  /** A fetch that never answers; it rejects only when its signal aborts. */
+  const silentFetch = (_url: string, init?: RequestInit): Promise<Response> =>
+    new Promise((_resolve, reject) => {
+      const abort = () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+      if (init?.signal?.aborted) {
+        abort();
+      }
+      init?.signal?.addEventListener("abort", abort);
+    });
+
+  it("stops a request after the time limit", async () => {
+    const lines: string[] = [];
+    const c = new ScixClient("secret", { apiUrl: "https://api.test/v1", fetch: silentFetch, timeoutMs: 30, log: (l) => lines.push(l) });
+    const t0 = Date.now();
+    await assert.rejects(c.search("x", "bibcode"), (e: Error) => e instanceof ScixError && /did not answer within 0.03 s \(\/search\/query\)/.test(e.message));
+    assert.ok(Date.now() - t0 < 1000);
+    assert.match(lines[0], /no answer within 0.03 s/);
+  });
+
+  it("keeps a cancellation a cancellation", async () => {
+    const c = new ScixClient("secret", { apiUrl: "https://api.test/v1", fetch: silentFetch, timeoutMs: 10_000 });
+    const ctrl = new AbortController();
+    const pending = c.search("x", "bibcode", 5, ctrl.signal);
+    ctrl.abort();
+    await assert.rejects(pending, (e: Error) => e.name === "AbortError");
+    // an aborted signal before the request: nothing is sent
+    let sent = 0;
+    const counting = new ScixClient("secret", { apiUrl: "https://api.test/v1", fetch: (u, i) => (sent++, silentFetch(u, i)) });
+    await assert.rejects(counting.search("x", "bibcode", 5, ctrl.signal), (e: Error) => e.name === "AbortError");
+    assert.equal(sent, 0);
+  });
+
+  it("has no time limit with 0", async () => {
+    const slow = async (): Promise<Response> => {
+      await new Promise((r) => setTimeout(r, 40));
+      return new Response(JSON.stringify({ response: { docs: [RAB2020] } }));
+    };
+    const c = new ScixClient("secret", { apiUrl: "https://api.test/v1", fetch: slow, timeoutMs: 0 });
+    assert.equal((await c.search("x", "bibcode"))[0].bibcode, RAB2020.bibcode);
+  });
+
   it("reads both answer forms of the reference service", () => {
     assert.deepEqual(parseResolved({ refstring: "Giraud 1986", score: "0.9", bibcode: "1986A&A...170....1G" }), {
       refstring: "Giraud 1986",

@@ -165,6 +165,7 @@ async function act(
 function client(token: string): ScixClient {
   return new ScixClient(token, {
     apiUrl: config().get<string>("apiUrl"),
+    timeoutMs: Math.max(0, config().get<number>("timeout", 30)) * 1000,
     // "GET /search/query?q=...&fl=...&rows=25 → 200 (420 ms)" → "  search: author:"^Rab" year:2021 → 200 (420 ms)"
     log: (line) => {
       const m = /^GET \/search\/query\?(\S+)(.*)$/.exec(line);

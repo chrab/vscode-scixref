@@ -19,5 +19,6 @@ First preview release.
   it as a fallback for full references).
 - All SciX requests of a search run at the same time; the output channel **SciX** shows
   each request with its time.
+- Each SciX request stops after 30 s without an answer (`scixref.timeout`).
 - The API token is kept in VS Code's secret storage (**SciX: Set API token**), with the
   environment variable `SCIX_API_TOKEN` as fallback.

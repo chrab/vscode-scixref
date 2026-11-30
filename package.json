@@ -68,6 +68,12 @@
           "default": {},
           "markdownDescription": "More journal names for the parser: name as written (lower case) → SciX bibstem, e.g. `{\"mol. astrophys.\": \"MolAs\"}`."
         },
+        "scixref.timeout": {
+          "type": "number",
+          "default": 30,
+          "minimum": 0,
+          "markdownDescription": "Time limit of each SciX request in seconds. A search stops with an error when SciX does not answer within it. `0` means no limit."
+        },
         "scixref.apiUrl": {
           "type": "string",
           "default": "https://api.scixplorer.org/v1",

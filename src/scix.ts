@@ -34,13 +34,19 @@ export interface ClientOptions {
   fetch?: FetchFn;
   /** Gets each request (method, URL path with query, HTTP status and time), for a log. */
   log?: (line: string) => void;
+  /** Time limit of each request in milliseconds (default 30 s); 0 for no limit. */
+  timeoutMs?: number;
 }
+
+/** The default time limit of a request. */
+export const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** SciX API client. */
 export class ScixClient {
   private readonly api: string;
   private readonly fetchFn: FetchFn;
   private readonly log?: (line: string) => void;
+  private readonly timeoutMs: number;
   /** Rate limit of the last response, if SciX sent it. */
   rateLimit?: { remaining: number; reset: Date };
 
@@ -51,45 +57,72 @@ export class ScixClient {
     this.api = (opt.apiUrl ?? DEFAULT_API).replace(/\/+$/, "");
     this.fetchFn = opt.fetch ?? ((url, init) => fetch(url, init));
     this.log = opt.log;
+    this.timeoutMs = opt.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
   private async request(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
+    signal?.throwIfAborted(); // cancelled before the request: send nothing
     const t0 = Date.now();
-    let r: Response;
+    const name = path.split("?")[0];
+    // one controller for the caller's cancellation and the time limit
+    const ctrl = new AbortController();
+    let timedOut = false;
+    const timer =
+      this.timeoutMs > 0
+        ? setTimeout(() => {
+            timedOut = true;
+            ctrl.abort();
+          }, this.timeoutMs)
+        : undefined;
+    const cancel = (): void => ctrl.abort();
+    signal?.addEventListener("abort", cancel, { once: true });
     try {
-      r = await this.fetchFn(`${this.api}${path}`, {
-        method,
-        headers: {
-          Authorization: `Bearer ${this.token}`,
-          Accept: "application/json",
-          ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-        signal,
-      });
-    } catch (err) {
-      if ((err as Error).name === "AbortError") {
-        throw err;
+      let r: Response;
+      try {
+        r = await this.fetchFn(`${this.api}${path}`, {
+          method,
+          headers: {
+            Authorization: `Bearer ${this.token}`,
+            Accept: "application/json",
+            ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+          },
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+          signal: ctrl.signal,
+        });
+      } catch (err) {
+        // a cancellation or the time limit (converted below): as is; else a network error
+        if (timedOut || (err as Error).name === "AbortError") {
+          throw err;
+        }
+        throw new ScixError(`SciX request failed: ${(err as Error).message}`);
       }
-      throw new ScixError(`SciX request failed: ${(err as Error).message}`);
+      this.log?.(`${method} ${path} → ${r.status} (${Date.now() - t0} ms)`);
+      const remaining = r.headers.get("x-ratelimit-remaining");
+      const reset = r.headers.get("x-ratelimit-reset");
+      if (remaining !== null && reset !== null) {
+        this.rateLimit = { remaining: Number(remaining), reset: new Date(Number(reset) * 1000) };
+      }
+      if (r.status === 401) {
+        throw new ScixError("SciX rejected the API token (HTTP 401). Set a valid token: 'SciX: Set API token'.", 401);
+      }
+      if (r.status === 429) {
+        const when = this.rateLimit ? ` until ${this.rateLimit.reset.toISOString()}` : "";
+        throw new ScixError(`SciX rate limit reached (HTTP 429)${when}.`, 429);
+      }
+      if (!r.ok) {
+        throw new ScixError(`SciX request ${name} failed: HTTP ${r.status}`, r.status);
+      }
+      return await r.json();
+    } catch (err) {
+      if (timedOut) {
+        this.log?.(`${method} ${path} → no answer within ${this.timeoutMs / 1000} s`);
+        throw new ScixError(`SciX did not answer within ${this.timeoutMs / 1000} s (${name}).`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
     }
-    this.log?.(`${method} ${path} → ${r.status} (${Date.now() - t0} ms)`);
-    const remaining = r.headers.get("x-ratelimit-remaining");
-    const reset = r.headers.get("x-ratelimit-reset");
-    if (remaining !== null && reset !== null) {
-      this.rateLimit = { remaining: Number(remaining), reset: new Date(Number(reset) * 1000) };
-    }
-    if (r.status === 401) {
-      throw new ScixError("SciX rejected the API token (HTTP 401). Set a valid token: 'SciX: Set API token'.", 401);
-    }
-    if (r.status === 429) {
-      const when = this.rateLimit ? ` until ${this.rateLimit.reset.toISOString()}` : "";
-      throw new ScixError(`SciX rate limit reached (HTTP 429)${when}.`, 429);
-    }
-    if (!r.ok) {
-      throw new ScixError(`SciX request ${path.split("?")[0]} failed: HTTP ${r.status}`, r.status);
-    }
-    return r.json();
   }
 
   /**

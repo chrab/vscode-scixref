@@ -38,6 +38,7 @@ Without a stored token, the extension uses the environment variable `SCIX_API_TO
 | `scixref.collections` | `["astrophysics", "astronomy", "physics"]` | Preferred SciX collections, most preferred first. `[]` switches this off. |
 | `scixref.referenceService` | `never` | Also ask the SciX reference service, which can be slow: `never`; `auto` (fallback for a full reference when no paper matches its volume and page); `always`. |
 | `scixref.journals` | `{}` | More journals: name as written (lower case) → SciX bibstem. |
+| `scixref.timeout` | `30` | Time limit of each SciX request in seconds; `0` means no limit. |
 | `scixref.apiUrl` | `https://api.scixplorer.org/v1` | SciX API. |
 
 The output channel **SciX** shows the queries, their times and the scores. It never shows the token.
